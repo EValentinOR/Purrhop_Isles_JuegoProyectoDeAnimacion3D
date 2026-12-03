@@ -108,14 +108,7 @@ func _animar(delta: float) -> void:
 		sprite.frame = fila * sprite.hframes
 	else:
 		tiempo_animacion += delta * animacion_fps
-		# El pollo tiene dos cuadros vacios al inicio de su fila lateral, y la
-		# vaca tiene un cuadro vacio al final de su fila vertical.
-		var tipo_animal := str(get_meta("tipo", ""))
+		# Los dos primeros cuadros de la fila superior del pollo estan vacios.
 		var es_pollo := sprite.hframes == 4 and sprite.vframes == 2
-		var es_vaca_vertical := tipo_animal == "vaca" and fila == 1
-		var cuadros_validos := sprite.hframes
-		if es_pollo and fila == 0:
-			cuadros_validos = 2
-		elif es_vaca_vertical:
-			cuadros_validos = 2
+		var cuadros_validos := 2 if es_pollo and fila == 0 else sprite.hframes
 		sprite.frame = fila * sprite.hframes + int(tiempo_animacion) % cuadros_validos

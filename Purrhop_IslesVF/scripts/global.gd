@@ -12,6 +12,8 @@ const GROW_TIME := 20.0         # segundos que tarda una planta en crecer
 const LEVEL_UP_COINS := 100     # monedas que se reciben al subir de nivel
 const SETTINGS_PATH := "user://settings.cfg"
 const SAVES_PATH := "user://partidas.json"
+const FONT_FALLBACK_LATIN: FontFile = preload("res://assets/fonts/NotoSans.ttf")
+const FONT_FALLBACK_SYMBOLS: FontFile = preload("res://assets/fonts/NotoSansSymbols2.ttf")
 const MAX_SAVE_SLOTS := 3
 const SUPABASE_URL := "https://bocfrblrvsuvqygcshwe.supabase.co"
 const SUPABASE_PUBLISHABLE_KEY := "sb_publishable_mUrGzEV9JR6pbRX4gZnaDA_BF9oZ2wP" # Clave publica; nunca uses la clave secreta aqui.
@@ -39,7 +41,6 @@ var touch_deadzone := 0.20
 var touch_opacity := 0.55
 var touch_size := 1.0
 var touch_vibration_enabled := true
-var debug_touch_controls := false
 var coins := 0
 var xp := 0
 var level := 1
@@ -66,6 +67,7 @@ var _datos_cache := {}
 
 
 func _ready() -> void:
+    _configurar_respaldo_fuente()
     _setup_input()
     _load_settings()
     _start_music()
@@ -77,6 +79,14 @@ func _ready() -> void:
     add_child(price_timer)
     price_timer.timeout.connect(_on_price_timer)
     new_game()
+
+
+func _configurar_respaldo_fuente() -> void:
+    var tema := load("res://theme.tres") as Theme
+    if tema == null or tema.default_font == null:
+        return
+    var fuente_principal := tema.default_font
+    fuente_principal.fallbacks = [FONT_FALLBACK_LATIN, FONT_FALLBACK_SYMBOLS]
 
 
 # ---------- Partida ----------
@@ -358,7 +368,6 @@ func _guardar_configuracion() -> void:
     cfg.set_value("touch", "opacity", touch_opacity)
     cfg.set_value("touch", "size", touch_size)
     cfg.set_value("touch", "vibration", touch_vibration_enabled)
-    cfg.set_value("touch", "debug", debug_touch_controls)
     cfg.set_value("database", "player_id", database_player_id)
     cfg.set_value("database", "access_token", supabase_access_token)
     cfg.set_value("database", "refresh_token", supabase_refresh_token)
@@ -414,7 +423,7 @@ func _on_partida_por_id_recibida(resultado: int, codigo: int, _headers: PackedSt
     elif codigo == 404:
         shared_save_loaded.emit(false, {}, "No existe una partida con ese ID.")
     else:
-        shared_save_loaded.emit(false, {}, "No se pudo recuperar la partida. Revisa tu conexion e intenta otra vez.")
+        shared_save_loaded.emit(false, {}, "No se pudo recuperar la partida. Revisa tu conexión e intenta otra vez.")
 
 
 func load_shared_state(state: Dictionary) -> void:
@@ -487,12 +496,11 @@ func set_volume(v: float) -> void:
 
 
 
-func set_touch_controls(deadzone: float, opacity: float, size: float, vibration: bool, debug: bool) -> void:
+func set_touch_controls(deadzone: float, opacity: float, size: float, vibration: bool) -> void:
     touch_deadzone = clampf(deadzone, 0.0, 0.50)
     touch_opacity = clampf(opacity, 0.20, 1.0)
     touch_size = clampf(size, 0.75, 1.35)
     touch_vibration_enabled = vibration
-    debug_touch_controls = debug
     _guardar_configuracion()
 
 
@@ -508,7 +516,6 @@ func _load_settings() -> void:
         touch_opacity = clampf(float(cfg.get_value("touch", "opacity", 0.55)), 0.20, 1.0)
         touch_size = clampf(float(cfg.get_value("touch", "size", 1.0)), 0.75, 1.35)
         touch_vibration_enabled = bool(cfg.get_value("touch", "vibration", true))
-        debug_touch_controls = bool(cfg.get_value("touch", "debug", false))
         database_player_id = str(cfg.get_value("database", "player_id", ""))
         supabase_access_token = str(cfg.get_value("database", "access_token", ""))
         supabase_refresh_token = str(cfg.get_value("database", "refresh_token", ""))
@@ -523,7 +530,6 @@ func _load_settings() -> void:
         cfg.set_value("touch", "opacity", touch_opacity)
         cfg.set_value("touch", "size", touch_size)
         cfg.set_value("touch", "vibration", touch_vibration_enabled)
-        cfg.set_value("touch", "debug", debug_touch_controls)
         cfg.save(SETTINGS_PATH)
     AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
     AudioServer.set_bus_mute(0, volume <= 0.001)

@@ -8,8 +8,10 @@ const TEXTURA_AVATAR_NANDO: Texture2D = preload("res://Sprout Lands - UI Pack - 
 
 var menu_principal: Control
 var configuracion: Control
-var panel_menu: Control
+var creditos: Control
+var nodo_sp: CanvasItem
 var titulo: Label
+var logo: Control
 var volumen_label: Label
 var volumen_slider: HSlider
 var save_menu: VBoxContainer
@@ -21,14 +23,18 @@ var recover_status: Label
 var selected_slot := -1
 var slot_to_delete := -1
 var dialogo_eliminar: ConfirmationDialog
-var escenario_decorativo: Node2D
 
 
 func _ready() -> void:
 	menu_principal = find_child("MenuPrincipal", true, false)
 	configuracion = find_child("Configuracion", true, false)
-	panel_menu = find_child("PanelMenu", true, false)
+	creditos = find_child("Creditos", true, false)
+	nodo_sp = find_child("Sp", true, false) as CanvasItem
+	if nodo_sp == null:
+		nodo_sp = find_child("sp", true, false) as CanvasItem
+	_mostrar_sp()
 	titulo = find_child("Titulo", true, false)
+	logo = find_child("Logo", true, false) as Control
 	volumen_label = find_child("VolumenLabel", true, false)
 	volumen_slider = find_child("VolumenSlider", true, false)
 
@@ -36,6 +42,8 @@ func _ready() -> void:
 	_conectar("BotonConfig", _on_open_settings)
 	_conectar("BotonSalir", _on_quit)
 	_conectar("BotonVolver", _on_back)
+	_conectar("BotonCreditos", _on_open_credits)
+	_conectar("BotonVolverCreditos", _on_back_credits)
 
 	if volumen_slider != null:
 		volumen_slider.value = Global.volume * 100.0
@@ -44,52 +52,8 @@ func _ready() -> void:
 	else:
 		push_warning("menu.gd: no encuentro el nodo VolumenSlider")
 	_crear_menu_partidas()
-	_agrupar_escenario_decorativo()
-	get_viewport().size_changed.connect(_actualizar_diseno_responsivo)
-	_actualizar_diseno_responsivo()
 	Global.saves_changed.connect(_actualizar_partidas)
 	Global.shared_save_loaded.connect(_on_shared_save_loaded)
-
-
-func _actualizar_diseno_responsivo() -> void:
-	if panel_menu == null:
-		return
-	var pantalla := get_viewport_rect().size
-	var escala_diseno := minf(pantalla.x / 1280.0, pantalla.y / 720.0)
-	if escenario_decorativo != null:
-		# Escala uniforme y centra el decorado de 1280x720 para que no se
-		# recorten los elementos en pantallas con otra proporcion.
-		escenario_decorativo.scale = Vector2.ONE * escala_diseno
-		escenario_decorativo.position = pantalla * 0.5 - Vector2(640.0, 360.0) * escala_diseno
-	# El panel y los botones conservan las mismas proporciones que el decorado.
-	var factor_ancho := escala_diseno if OS.has_feature("mobile") else clampf(pantalla.x / 1280.0, 1.0, 1.30)
-	var ancho_panel := 480.0 * factor_ancho
-	var alto_panel := minf(560.0 * factor_ancho, maxf(440.0 * factor_ancho, pantalla.y - 32.0))
-	panel_menu.offset_left = -ancho_panel * 0.5
-	panel_menu.offset_right = ancho_panel * 0.5
-	panel_menu.offset_top = -alto_panel * 0.5
-	panel_menu.offset_bottom = alto_panel * 0.5
-	for nombre in ["BotonJugar", "BotonConfig", "BotonSalir", "BotonVolver"]:
-		var boton := find_child(nombre, true, false) as Control
-		if boton != null:
-			boton.custom_minimum_size = Vector2(280.0, 56.0) * factor_ancho
-
-
-func _agrupar_escenario_decorativo() -> void:
-	escenario_decorativo = Node2D.new()
-	escenario_decorativo.name = "EscenarioDecorativo"
-	add_child(escenario_decorativo)
-	move_child(escenario_decorativo, 1)
-	var elementos_fondo: Array[Node] = []
-	for hijo in get_children():
-		if hijo is Sprite2D or hijo is TileMapLayer:
-			elementos_fondo.append(hijo)
-	for elemento in elementos_fondo:
-		elemento.reparent(escenario_decorativo, true)
-		if elemento is Node2D:
-			var decoracion := elemento as Node2D
-			# top_level impedía que el fondo siguiera la escala del escenario.
-			decoracion.top_level = false
 
 
 func _conectar(nombre: String, callback: Callable) -> void:
@@ -111,12 +75,15 @@ func _on_volumen_changed(v: float) -> void:
 
 
 func _on_play() -> void:
+	_ocultar_sp()
 	if menu_principal != null:
 		menu_principal.visible = false
 	if configuracion != null:
 		configuracion.visible = false
 	if titulo != null:
 		titulo.visible = false
+	if logo != null:
+		logo.visible = false
 	_actualizar_partidas()
 	save_menu.visible = true
 	welcome_box.visible = false
@@ -162,7 +129,7 @@ func _crear_menu_partidas() -> void:
 	recuperar_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	save_menu.add_child(recuperar_titulo)
 	recover_id_input = LineEdit.new()
-	recover_id_input.placeholder_text = "Pega aqui el ID de 32 caracteres"
+	recover_id_input.placeholder_text = "Pega aquí el ID de 32 caracteres"
 	recover_id_input.max_length = 32
 	recover_id_input.custom_minimum_size = Vector2(360, 40)
 	recover_id_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -222,6 +189,7 @@ func _crear_menu_partidas() -> void:
 	welcome_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	welcome_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	welcome_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	welcome_text.add_theme_font_size_override("font_size", 18)
 	welcome_text.add_theme_color_override("font_color", Color("#332716"))
 	caja_dialogo.add_child(welcome_text)
 	name_input = LineEdit.new()
@@ -290,7 +258,7 @@ func _seleccionar_partida(indice: int) -> void:
 	save_menu.visible = false
 	welcome_box.visible = true
 	name_input.text = ""
-	welcome_text.text = "Hola. Estas a punto de entrar al juego: seras un nuevo granjero. ¿Como te llamas? Espero trabajar muy duro contigo y ayudarte a hacer crecer tu rancho."
+	welcome_text.text = "¡Hola, futuro granjero! ¿Cómo te llamas? Te ayudaré a hacer crecer tu rancho. ¡Vamos a empezar!"
 	name_input.grab_focus()
 
 
@@ -300,12 +268,15 @@ func _comenzar_nueva_partida() -> void:
 
 
 func _volver_a_menu() -> void:
+	_mostrar_sp()
 	save_menu.visible = false
 	welcome_box.visible = false
 	if menu_principal != null:
 		menu_principal.visible = true
 	if titulo != null:
 		titulo.visible = true
+	if logo != null:
+		logo.visible = true
 
 
 func _volver_a_partidas() -> void:
@@ -314,20 +285,67 @@ func _volver_a_partidas() -> void:
 
 
 func _on_open_settings() -> void:
+	_ocultar_sp()
 	if menu_principal != null and configuracion != null:
 		menu_principal.visible = false
 		configuracion.visible = true
+		if creditos != null:
+			creditos.visible = false
 		if titulo != null:
 			titulo.visible = false
+		if logo != null:
+			logo.visible = false
+
+
+func _ocultar_sp() -> void:
+	if nodo_sp != null:
+		nodo_sp.hide()
+
+
+func _mostrar_sp() -> void:
+	if nodo_sp != null:
+		nodo_sp.show()
+
+
+func _on_open_credits() -> void:
+	if configuracion != null:
+		configuracion.visible = false
+	if creditos != null:
+		creditos.visible = true
+	if titulo != null:
+		titulo.visible = false
+	if logo != null:
+		logo.visible = false
+
+
+func _on_back_credits() -> void:
+	if creditos != null:
+		creditos.visible = false
+	if configuracion != null:
+		configuracion.visible = true
 
 
 func _on_back() -> void:
 	if menu_principal != null and configuracion != null:
 		configuracion.visible = false
+		if creditos != null:
+			creditos.visible = false
 		menu_principal.visible = true
+		_mostrar_sp()
 		if titulo != null:
 			titulo.visible = true
+		if logo != null:
+			logo.visible = true
 
 
 func _on_quit() -> void:
+	if DisplayServer.get_name() == "web":
+		var aviso := AcceptDialog.new()
+		aviso.title = "Salir de Purrhop Isles"
+		aviso.dialog_text = "Para salir del juego, cierra esta pestaña del navegador."
+		add_child(aviso)
+		aviso.confirmed.connect(aviso.queue_free)
+		aviso.close_requested.connect(aviso.queue_free)
+		aviso.popup_centered()
+		return
 	get_tree().quit()

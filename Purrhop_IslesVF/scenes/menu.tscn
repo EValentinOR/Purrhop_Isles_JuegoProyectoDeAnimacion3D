@@ -9,6 +9,7 @@
 [ext_resource type="Texture2D" uid="uid://bmdjo5x7q4ubr" path="res://Sprout Lands - Sprites - Basic pack/Tilesets/Water.png" id="5_70i5f"]
 [ext_resource type="Texture2D" uid="uid://dy5uey7qiqdqd" path="res://Sprout Lands - Sprites - Basic pack/Objects/Free_Chicken_House.png" id="5_i6lef"]
 [ext_resource type="Texture2D" uid="uid://dn3j8bhhlle00" path="res://Sprout Lands - Sprites - Basic pack/Characters/Free Chicken Sprites.png" id="6_mj5lg"]
+[ext_resource type="Texture2D" uid="uid://cc4dtk0f2pmsh" path="res://Purrhop isles.png" id="7_6cdou"]
 [ext_resource type="Texture2D" uid="uid://dy4kknns8bxhp" path="res://Sprout Lands - Sprites - Basic pack/Characters/Free Cow Sprites.png" id="7_ufwb2"]
 [ext_resource type="Texture2D" uid="uid://cqggniulvmnpr" path="res://Sprout Lands - Sprites - Basic pack/Characters/Basic Charakter Actions.png" id="8_6cdou"]
 
@@ -472,6 +473,16 @@ texture = ExtResource("6_mj5lg")
 region_enabled = true
 region_rect = Rect2(-1, -1, 15, 18)
 
+[node name="Sp" type="Sprite2D" parent="." unique_id=1597030251]
+top_level = true
+light_mask = 3
+z_index = 1
+position = Vector2(640, 223.41705)
+scale = Vector2(0.6776316, 0.7624485)
+texture = ExtResource("7_6cdou")
+region_enabled = true
+region_rect = Rect2(650, 383, 608, 308)
+
 [node name="Vaca" type="Sprite2D" parent="." unique_id=1871664712]
 top_level = true
 light_mask = 3
@@ -550,9 +561,10 @@ stretch_mode = 5
 
 [node name="Titulo" type="Label" parent="Centro/Pila" unique_id=343243771]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.22, 0.16, 0.10, 1)
+theme_override_colors/font_color = Color(0.7372549, 0.49803922, 0.2627451, 0)
 theme_override_font_sizes/font_size = 70
-text = "GRANJA"
+text = "Purrhop
+isles"
 horizontal_alignment = 1
 
 [node name="MenuPrincipal" type="VBoxContainer" parent="Centro/Pila" unique_id=1823979976]
@@ -617,6 +629,69 @@ value = 80.0
 
 [node name="BotonVolver" type="Button" parent="Centro/Pila/Configuracion" unique_id=2092320017]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("Menu_button_normal")
+theme_override_styles/pressed = SubResource("Menu_button_normal")
+theme_override_styles/hover = SubResource("Menu_button_hover")
+text = "Volver"
+
+[node name="BotonCreditos" type="Button" parent="Centro/Pila/Configuracion" unique_id=1689167615]
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("Menu_button_normal")
+theme_override_styles/pressed = SubResource("Menu_button_normal")
+theme_override_styles/hover = SubResource("Menu_button_hover")
+text = "Créditos"
+
+[node name="Creditos" type="VBoxContainer" parent="Centro/Pila" unique_id=2146179457]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TituloCreditos" type="Label" parent="Centro/Pila/Creditos" unique_id=415353733]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 30
+text = "Créditos"
+horizontal_alignment = 1
+
+[node name="ScrollCreditos" type="ScrollContainer" parent="Centro/Pila/Creditos" unique_id=1850944734]
+custom_minimum_size = Vector2(420, 340)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="TextoCreditos" type="RichTextLabel" parent="Centro/Pila/Creditos/ScrollCreditos" unique_id=152397954]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+theme_override_colors/default_color = Color(0, 0, 0, 1)
+bbcode_enabled = true
+text = "[center][b]INTEGRANTES[/b][/center]
+
+Hernandez Santos Karen Cecilia    -  Decoración y distribución de elementos visuales y ambientación del mundo.
+
+Palacios Palacios Leonardo Daniel - Programación de mecánicas y colisiones
+Valentín Gallardo José Eduardo     - - Diseño e implementación de la UI e interacciones con NPCs.
+
+Desarrollo colaborativo: los tres integrantes participamos también en otras áreas del proyecto, incluyendo diseño, programación, pruebas y pulido.
+
+[center][b]RECURSOS DE TERCEROS[/b][/center]
+Sprites, elementos de interfaz y fuente pixelFont-7-8x14-sproutLands de Sprout Lands (Basic Pack y UI Pack), por Cup Nooble.
+
+Fuentes de respaldo Noto Sans y Noto Sans Symbols 2, del proyecto Noto; licencia SIL Open Font License 1.1 (OFL).
+
+Licencia indicada en los paquetes: uso permitido en proyectos no comerciales, crédito requerido; no se permite redistribuir ni revender los paquetes.
+
+Música de granja (assets/musica_granja.wav) y sonido de interfaz (assets/ui_click.wav): autor y licencia pendientes de confirmar.
+
+[center][b]CREDITOS ACADEMICOS[/b][/center]
+Proyecto desarrollado en la clase de Diseño de Videojuegos, impartida por el Dr. José Luis David Bonilla Carranza, Centro Universitario de Ciencias Exactas e Ingenierías (CUCEI), Universidad de Guadalajara, 2026."
+fit_content = true
+autowrap_mode = 2
+
+[node name="BotonVolverCreditos" type="Button" parent="Centro/Pila/Creditos" unique_id=2074582763]
 custom_minimum_size = Vector2(280, 56)
 layout_mode = 2
 theme_override_font_sizes/font_size = 28

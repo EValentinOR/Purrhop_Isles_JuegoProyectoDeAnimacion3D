@@ -16,7 +16,7 @@ const MENU_VENTA_SCENE: PackedScene = preload("res://scenes/sell_menu_panel.tscn
 const FILA_VENTA_SCENE: PackedScene = preload("res://scenes/sell_product_row.tscn")
 
 @export var rango_parcela := 70.0
-@export var max_animales := 20
+@export var max_animales := 10
 @export var margen_animales := 20.0
 const CASA_TIEMPO_CONSTRUCCION := 300.0
 const PRECIO_SEGUNDO_RANCHO := 2500
@@ -63,8 +63,6 @@ const NOMBRES_VECINOS := ["Rosa", "Edith", "Rubi", "Mara", "Ines", "Carla", "Ele
 var selector_color_piso: OptionButton
 var lista_catalogo_muebles: VBoxContainer
 var interfaz_casa: Control
-var boton_salir_casa: Button
-var scroll_catalogo_muebles: ScrollContainer
 var monedas_casa_label: Label
 var fondo_menu_venta: PanelContainer
 var menu_vender: VBoxContainer
@@ -97,7 +95,6 @@ var boton_vender_seleccionados: Button
 @onready var ajustes_zona_slider: HSlider = %AjustesZonaMuertaSlider
 @onready var ajustes_zona_label: Label = %AjustesZonaMuertaLabel
 @onready var ajustes_vibracion_check: CheckButton = %AjustesVibracionCheck
-@onready var ajustes_debug_check: CheckButton = %AjustesDebugTactilCheck
 @onready var controles_tactiles: Control = %ControlesTactiles
 @onready var boton_cerrar_ajustes: Button = %BotonCerrarAjustes
 @onready var boton_menu_principal: Button = %BotonMenuPrincipal
@@ -186,7 +183,7 @@ const TIEMPO_BUFFER_INTERACCION := 0.22
 var tiempo_buffer_interaccion := 0.0
 var screenshake_tween: Tween
 var tutorial_step := 0
-var tutorial_panel: PanelContainer
+var tutorial_panel: Panel
 var tutorial_avatar: TextureRect
 var tutorial_titulo: Label
 var tutorial_label: Label
@@ -195,8 +192,6 @@ var tutorial_flecha: Label
 var tutorial_parcela: Node
 var tutorial_pos_inicial := Vector2.ZERO
 var tutorial_final_tiempo := 0.0
-var hud_safe_top_aplicado := 0.0
-var ajustes_delta_movil_aplicado := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -204,8 +199,6 @@ func _ready() -> void:
 	tutorial_step = 1 if estado_guardado.is_empty() else int(estado_guardado.get("tutorial_step", 0))
 	recorrido_jugador = estado_guardado.get("player_route", []).duplicate(true)
 	$HUD.visible = true
-	get_viewport().size_changed.connect(_actualizar_hud_responsivo)
-	_actualizar_hud_responsivo()
 	if Global.pending_save.is_empty():
 		lot_states = _lotes_nuevos()
 	else:
@@ -219,8 +212,6 @@ func _ready() -> void:
 	icono_leche.region = Rect2(0, 0, 16, 16)
 	_crear_interfaz_casa()
 	_crear_catalogo_muebles()
-	get_viewport().size_changed.connect(_actualizar_diseno_casa_movil)
-	_actualizar_diseno_casa_movil()
 	_crear_menu_venta()
 	_crear_letreros_lugares()
 	_crear_prompt_interaccion()
@@ -250,13 +241,9 @@ func _ready() -> void:
 	boton_rancho_dos.pressed.connect(_comprar_segundo_rancho)
 	boton_ajustes.pressed.connect(_toggle_ajustes)
 	boton_bolsa.pressed.connect(_toggle_bolsa)
-	if _es_modo_movil():
-		boton_bolsa.text = "Bolsa y Misiones"
 	boton_cerrar_ajustes.pressed.connect(_cerrar_ajustes)
 	boton_menu_principal.pressed.connect(_regresar_menu_principal)
 	_crear_boton_id_partida()
-	get_viewport().size_changed.connect(_actualizar_diseno_ajustes_movil)
-	_actualizar_diseno_ajustes_movil()
 	ajustes_slider.value = Global.volume * 100.0
 	_actualizar_ajustes_label(ajustes_slider.value)
 	ajustes_slider.value_changed.connect(_on_ajustes_volumen_changed)
@@ -264,12 +251,10 @@ func _ready() -> void:
 	ajustes_opacidad_slider.value = Global.touch_opacity * 100.0
 	ajustes_zona_slider.value = Global.touch_deadzone * 100.0
 	ajustes_vibracion_check.button_pressed = Global.touch_vibration_enabled
-	ajustes_debug_check.button_pressed = Global.debug_touch_controls
 	ajustes_tamano_slider.value_changed.connect(_on_ajustes_tactiles_changed)
 	ajustes_opacidad_slider.value_changed.connect(_on_ajustes_tactiles_changed)
 	ajustes_zona_slider.value_changed.connect(_on_ajustes_tactiles_changed)
 	ajustes_vibracion_check.toggled.connect(_on_ajustes_tactiles_toggled)
-	ajustes_debug_check.toggled.connect(_on_ajustes_tactiles_toggled)
 	_actualizar_ajustes_tactiles()
 	controles_tactiles.call("actualizar_ajustes")
 	for tipo in Global.animales:
@@ -289,118 +274,113 @@ func _ready() -> void:
 	tutorial_pos_inicial = jugador.global_position
 	_actualizar_panel_tutorial()
 	Global.pending_save.clear()
-	_toast("¡Tu granja esta lista!" if tutorial_step > 0 else ("Rancho listo. Pulsa ACCION para interactuar" if _es_modo_movil() else "Rancho listo. Usa E para interactuar"), 3.0)
-
-
-func _actualizar_hud_responsivo() -> void:
-	if not is_node_ready():
-		return
-	var area := get_viewport_rect().size
-	var insets := _insets_zona_segura_hud(area)
-	var barra := $HUD/BarraSuperior as Control
-	barra.anchor_left = 0.0
-	barra.anchor_right = 1.0
-	barra.anchor_top = 0.0
-	barra.anchor_bottom = 0.0
-	barra.offset_left = 0.0
-	barra.offset_right = 0.0
-	barra.offset_top = 0.0
-	barra.offset_bottom = 60.0 + insets.y
-	var delta_safe_top := insets.y - hud_safe_top_aplicado
-	for hijo in barra.get_children():
-		if hijo is Control:
-			hijo.offset_top += delta_safe_top
-			hijo.offset_bottom += delta_safe_top
-	hud_safe_top_aplicado = insets.y
-
-	var margen_precios := maxf(8.0, insets.z + 16.0)
-	var panel_precios := $HUD/PanelPrecios as Control
-	var ancho_precios := 272.0
-	var alto_precios := 350.0
-	panel_precios.anchor_left = 1.0
-	panel_precios.anchor_right = 1.0
-	panel_precios.anchor_top = 0.0
-	panel_precios.anchor_bottom = 0.0
-	panel_precios.offset_left = -margen_precios - ancho_precios
-	panel_precios.offset_right = -margen_precios
-	panel_precios.offset_top = 120.0 + insets.y
-	panel_precios.offset_bottom = panel_precios.offset_top + alto_precios
-
-	var ancho_config := 150.0
-	var alto_config := 44.0
-	var margen_config := maxf(20.0, insets.z + 16.0)
-	boton_ajustes.anchor_left = 1.0
-	boton_ajustes.anchor_right = 1.0
-	boton_ajustes.anchor_top = 0.0
-	boton_ajustes.anchor_bottom = 0.0
-	boton_ajustes.offset_left = -margen_config - ancho_config
-	boton_ajustes.offset_right = -margen_config
-	boton_ajustes.offset_top = 8.0 + insets.y
-	boton_ajustes.offset_bottom = boton_ajustes.offset_top + alto_config
-	var etiqueta_corral := $HUD/BarraSuperior/VacaLabel as Control
-	etiqueta_corral.offset_left = area.x - margen_config - ancho_config - 158.0
-	etiqueta_corral.offset_right = area.x - margen_config - ancho_config - 8.0
-
-	var panel_misiones := $HUD/PanelMisiones as Control
-	var ancho_misiones := 354.0
-	var alto_misiones := 208.0
-	var margen_inferior := maxf(15.0, insets.w + 15.0)
-	panel_misiones.anchor_left = 1.0
-	panel_misiones.anchor_right = 1.0
-	panel_misiones.anchor_top = 1.0
-	panel_misiones.anchor_bottom = 1.0
-	panel_misiones.offset_left = -margen_precios - ancho_misiones
-	panel_misiones.offset_right = -margen_precios
-	panel_misiones.offset_top = -margen_inferior - alto_misiones
-	panel_misiones.offset_bottom = -margen_inferior
-
-
-func _insets_zona_segura_hud(area: Vector2) -> Vector4:
-	if not OS.has_feature("mobile"):
-		return Vector4.ZERO
-	var pantalla := DisplayServer.screen_get_size()
-	var segura := DisplayServer.get_display_safe_area()
-	var ventana_pos := DisplayServer.window_get_position()
-	var ventana_tam := DisplayServer.window_get_size()
-	if pantalla.x <= 0 or pantalla.y <= 0 or ventana_tam.x <= 0 or ventana_tam.y <= 0:
-		return Vector4.ZERO
-	var escala := area / Vector2(ventana_tam)
-	var izquierda := maxf(0.0, float(segura.position.x - ventana_pos.x)) * escala.x
-	var arriba := maxf(0.0, float(segura.position.y - ventana_pos.y)) * escala.y
-	var derecha := maxf(0.0, float(ventana_pos.x + ventana_tam.x - segura.end.x)) * escala.x
-	var abajo := maxf(0.0, float(ventana_pos.y + ventana_tam.y - segura.end.y)) * escala.y
-	return Vector4(izquierda, arriba, derecha, abajo)
+	_toast("¡Tu granja esta lista!" if tutorial_step > 0 else "Rancho listo. Usa E para interactuar", 3.0)
+	get_viewport().size_changed.connect(_actualizar_distribucion_hud)
+	_actualizar_distribucion_hud()
 
 
 func _crear_boton_id_partida() -> void:
-	var panel := $HUD/ConfiguracionJuego
+	var panel := $HUD/ConfiguracionJuego/PanelAjustes
 	var etiqueta := Label.new()
 	etiqueta.name = "IdPartidaLabel"
-	etiqueta.position = Vector2(460, 465)
+	etiqueta.position = Vector2(110, 438)
 	etiqueta.size = Vector2(360, 24)
 	etiqueta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	etiqueta.add_theme_color_override("font_color", Color.BLACK)
 	etiqueta.add_theme_font_size_override("font_size", 13)
 	etiqueta.text = "ID de partida: " + Global.current_game_id
 	panel.add_child(etiqueta)
 	var copiar := Button.new()
 	copiar.name = "BotonCopiarIdPartida"
 	copiar.text = "Copiar ID"
-	copiar.position = Vector2(520, 492)
+	copiar.position = Vector2(170, 468)
 	copiar.size = Vector2(240, 34)
 	copiar.pressed.connect(func():
 		DisplayServer.clipboard_set(Global.current_game_id)
-		_toast("ID copiado. Compartelo para recuperar esta partida.")
+		_toast("ID copiado. Compártelo para recuperar esta partida.")
 	)
 	panel.add_child(copiar)
-	$HUD/ConfiguracionJuego/BotonCerrarAjustes.position.y = 538
-	$HUD/ConfiguracionJuego/BotonMenuPrincipal.position.y = 594
+
+
+func _actualizar_distribucion_hud() -> void:
+	var viewport := get_viewport_rect().size
+	var ancho := viewport.x
+	var alto := viewport.y
+	var escala_x := ancho / 1280.0
+	var barra := $HUD/BarraSuperior as Control
+	barra.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	barra.offset_left = 0
+	barra.offset_top = 0
+	barra.offset_right = 0
+	barra.offset_bottom = 60
+	$HUD/BarraSuperior/VacaLabel.position.x = maxf(1000.0 * escala_x, ancho - 280.0)
+	$HUD/BarraSuperior/VacaLabel.size.x = 270.0
+	$HUD/PanelPrecios.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	$HUD/PanelPrecios.offset_left = -280
+	$HUD/PanelPrecios.offset_top = 120
+	$HUD/PanelPrecios.offset_right = -8
+	$HUD/PanelPrecios.offset_bottom = 470
+	$HUD/BotonAjustes.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	$HUD/BotonAjustes.offset_left = -170
+	$HUD/BotonAjustes.offset_top = 68
+	$HUD/BotonAjustes.offset_right = -20
+	$HUD/BotonAjustes.offset_bottom = 112
+	$HUD/PanelMisiones.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	$HUD/PanelMisiones.offset_left = -366
+	$HUD/PanelMisiones.offset_top = -223
+	$HUD/PanelMisiones.offset_right = -12
+	$HUD/PanelMisiones.offset_bottom = -15
+	$HUD/BarraSemillas.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	$HUD/BarraSemillas.offset_left = 10
+	$HUD/BarraSemillas.offset_top = -60
+	$HUD/BarraSemillas.offset_right = 900
+	$HUD/BarraSemillas.offset_bottom = -4
+	var capa_ajustes := $HUD/ConfiguracionJuego as Control
+	capa_ajustes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	$HUD/ConfiguracionJuego/Oscurecer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel_ajustes := $HUD/ConfiguracionJuego/PanelAjustes as Control
+	var escala_panel := minf(1.0, (alto - 24.0) / 672.0)
+	panel_ajustes.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel_ajustes.offset_left = -290
+	panel_ajustes.offset_top = -336
+	panel_ajustes.offset_right = 290
+	panel_ajustes.offset_bottom = 336
+	panel_ajustes.pivot_offset = Vector2(290, 336)
+	panel_ajustes.scale = Vector2.ONE * escala_panel
+	for nombre in ["TituloAjustes", "AjustesVolumenLabel", "AjustesSlider", "AjustesTamanoLabel", "AjustesTamanoSlider", "AjustesOpacidadLabel", "AjustesOpacidadSlider", "AjustesZonaMuertaLabel", "AjustesZonaMuertaSlider", "AjustesVibracionCheck", "BotonCerrarAjustes", "BotonMenuPrincipal"]:
+		var control := panel_ajustes.get_node_or_null(nombre) as Control
+		if control == null:
+			control = capa_ajustes.get_node(nombre) as Control
+			control.reparent(panel_ajustes, false)
+	var posiciones := {
+		"TituloAjustes": [Vector2(30, 30), Vector2(520, 50)],
+		"AjustesVolumenLabel": [Vector2(80, 75), Vector2(420, 27)],
+		"AjustesSlider": [Vector2(105, 105), Vector2(370, 30)],
+		"AjustesTamanoLabel": [Vector2(80, 150), Vector2(420, 27)],
+		"AjustesTamanoSlider": [Vector2(105, 178), Vector2(370, 30)],
+		"AjustesOpacidadLabel": [Vector2(80, 220), Vector2(420, 27)],
+		"AjustesOpacidadSlider": [Vector2(105, 248), Vector2(370, 30)],
+		"AjustesZonaMuertaLabel": [Vector2(80, 290), Vector2(420, 27)],
+		"AjustesZonaMuertaSlider": [Vector2(105, 318), Vector2(370, 30)],
+		"AjustesVibracionCheck": [Vector2(105, 360), Vector2(370, 36)],
+		"BotonCerrarAjustes": [Vector2(170, 510), Vector2(240, 54)],
+		"BotonMenuPrincipal": [Vector2(170, 578), Vector2(240, 48)]
+	}
+	for nombre in posiciones:
+		var control := panel_ajustes.get_node(nombre) as Control
+		control.position = posiciones[nombre][0]
+		control.size = posiciones[nombre][1]
+	if tutorial_panel != null:
+		tutorial_panel.position.x = (ancho - tutorial_panel.size.x) * 0.5
+		tutorial_panel.position.y = 58
 
 
 func _crear_panel_tutorial() -> void:
-	tutorial_panel = PanelContainer.new()
+	tutorial_panel = Panel.new()
 	tutorial_panel.name = "TutorialPanel"
 	tutorial_panel.position = Vector2(285, 58)
 	tutorial_panel.size = Vector2(710, 104)
+	tutorial_panel.custom_minimum_size = Vector2(710, 104)
 	tutorial_panel.z_index = 120
 	tutorial_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var estilo := StyleBoxFlat.new()
@@ -413,11 +393,9 @@ func _crear_panel_tutorial() -> void:
 	estilo.content_margin_top = 8.0
 	estilo.content_margin_bottom = 8.0
 	tutorial_panel.add_theme_stylebox_override("panel", estilo)
-	var fila := HBoxContainer.new()
-	fila.add_theme_constant_override("separation", 12)
-	tutorial_panel.add_child(fila)
-	var marco_avatar := PanelContainer.new()
-	marco_avatar.custom_minimum_size = Vector2(78, 78)
+	var marco_avatar := Panel.new()
+	marco_avatar.position = Vector2(10, 10)
+	marco_avatar.size = Vector2(78, 78)
 	var estilo_avatar := StyleBoxFlat.new()
 	estilo_avatar.bg_color = Color("#735044")
 	estilo_avatar.border_color = Color("#bd8a54")
@@ -428,9 +406,10 @@ func _crear_panel_tutorial() -> void:
 	estilo_avatar.content_margin_top = 5.0
 	estilo_avatar.content_margin_bottom = 5.0
 	marco_avatar.add_theme_stylebox_override("panel", estilo_avatar)
-	fila.add_child(marco_avatar)
+	tutorial_panel.add_child(marco_avatar)
 	tutorial_avatar = TextureRect.new()
-	tutorial_avatar.custom_minimum_size = Vector2(64, 64)
+	tutorial_avatar.position = Vector2(7, 7)
+	tutorial_avatar.size = Vector2(64, 64)
 	tutorial_avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tutorial_avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tutorial_avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -441,26 +420,26 @@ func _crear_panel_tutorial() -> void:
 		recorte_avatar.region = Rect2(textura_dialogo.region.position, Vector2(textura_dialogo.region.size.x / 2.0, textura_dialogo.region.size.y))
 		tutorial_avatar.texture = recorte_avatar
 	marco_avatar.add_child(tutorial_avatar)
-	var columna := VBoxContainer.new()
-	columna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columna.alignment = BoxContainer.ALIGNMENT_CENTER
-	columna.add_theme_constant_override("separation", 3)
-	fila.add_child(columna)
 	tutorial_titulo = Label.new()
+	tutorial_titulo.position = Vector2(102, 20)
+	tutorial_titulo.size = Vector2(480, 28)
 	tutorial_titulo.add_theme_color_override("font_color", Color("#57391f"))
 	tutorial_titulo.add_theme_font_size_override("font_size", 18)
-	columna.add_child(tutorial_titulo)
+	tutorial_titulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tutorial_panel.add_child(tutorial_titulo)
 	tutorial_label = Label.new()
+	tutorial_label.position = Vector2(102, 50)
+	tutorial_label.size = Vector2(480, 42)
 	tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	tutorial_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tutorial_label.add_theme_color_override("font_color", Color("#382817"))
 	tutorial_label.add_theme_font_size_override("font_size", 15)
-	columna.add_child(tutorial_label)
+	tutorial_panel.add_child(tutorial_label)
 	tutorial_boton_omitir = Button.new()
+	tutorial_boton_omitir.position = Vector2(606, 32)
 	tutorial_boton_omitir.text = "Omitir"
-	tutorial_boton_omitir.custom_minimum_size = Vector2(86, 40)
-	tutorial_boton_omitir.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tutorial_boton_omitir.size = Vector2(86, 40)
 	tutorial_boton_omitir.focus_mode = Control.FOCUS_NONE
 	var estilo_boton := StyleBoxFlat.new()
 	estilo_boton.bg_color = Color("#8b6038")
@@ -474,7 +453,7 @@ func _crear_panel_tutorial() -> void:
 	tutorial_boton_omitir.add_theme_color_override("font_color", Color("#fff1d2"))
 	tutorial_boton_omitir.add_theme_color_override("font_hover_color", Color.WHITE)
 	tutorial_boton_omitir.pressed.connect(_omitir_tutorial)
-	fila.add_child(tutorial_boton_omitir)
+	tutorial_panel.add_child(tutorial_boton_omitir)
 	tutorial_panel.visible = false
 	$HUD.add_child(tutorial_panel)
 	tutorial_flecha = Label.new()
@@ -516,28 +495,21 @@ func _on_tutorial_cosecha(_indice: int, parcela: Node) -> void:
 
 
 func _actualizar_panel_tutorial() -> void:
-	if tutorial_panel == null:
+	if tutorial_panel == null or tutorial_step <= 0:
 		return
-	var mostrar_tutorial := not _hay_menu_abierto()
-	if tutorial_step <= 0:
-		if tutorial_final_tiempo > 0.0:
-			tutorial_panel.visible = mostrar_tutorial
-		return
-	# Evita que el aviso tape encabezados y botones de bolsa, configuracion o tienda.
-	# El paso y su progreso se conservan; el tutorial reaparece al cerrar el menu.
-	tutorial_panel.visible = mostrar_tutorial
+	tutorial_panel.visible = true
 	tutorial_boton_omitir.visible = true
 	match tutorial_step:
 		1:
 			tutorial_titulo.text = "Paso 1 de 4 · Movimiento"
-			tutorial_label.text = "Usa el joystick para explorar tu granja." if _es_modo_movil() else "Muevete con WASD o las flechas para explorar tu granja."
+			tutorial_label.text = "Muevete con WASD o las flechas para explorar tu granja."
 		2:
 			tutorial_titulo.text = "Paso 2 de 4 · Plantar"
-			tutorial_label.text = "Selecciona una semilla y pulsa ACCION en una parcela vacia." if _es_modo_movil() else "Selecciona una semilla (1–5) y presiona E en una parcela vacia."
+			tutorial_label.text = "Selecciona una semilla (1–5) y presiona E en una parcela vacia."
 		3:
 			if is_instance_valid(tutorial_parcela) and int(tutorial_parcela.get("state")) == PlotScript.State.READY:
 				tutorial_titulo.text = "Paso 3 de 4 · Cosechar"
-				tutorial_label.text = "¡Tu cultivo esta listo! Acercate y pulsa ACCION para cosecharlo." if _es_modo_movil() else "¡Tu cultivo esta listo! Acercate y presiona E para cosecharlo."
+				tutorial_label.text = "¡Tu cultivo esta listo! Acercate y presiona E para cosecharlo."
 			else:
 				tutorial_titulo.text = "Paso 3 de 4 · Cosechar"
 				tutorial_label.text = "Espera a que el cultivo madure. La flecha señala donde lo sembraste."
@@ -546,7 +518,7 @@ func _actualizar_panel_tutorial() -> void:
 			if mercado_abierto:
 				tutorial_label.text = "Elige Vender y selecciona cuanta cosecha quieres cambiar por monedas."
 			else:
-				tutorial_label.text = "Sigue la flecha hasta la tienda y pulsa ACCION para hablar con Nando." if _es_modo_movil() else "Sigue la flecha hasta la tienda y habla con Nando para vender tu cosecha."
+				tutorial_label.text = "Sigue la flecha hasta la tienda y habla con Nando para vender tu cosecha."
 	_actualizar_flecha_tutorial()
 
 
@@ -573,7 +545,7 @@ func _actualizar_flecha_tutorial() -> void:
 	if tutorial_flecha == null:
 		return
 	var objetivo := _objetivo_tutorial()
-	if objetivo == null or dentro_casa or panel_mochila.visible or ajustes.visible or mercado_abierto:
+	if objetivo == null or dentro_casa or (tutorial_step == 4 and mercado_abierto):
 		tutorial_flecha.visible = false
 		return
 	var posicion_pantalla := get_viewport().get_canvas_transform() * objetivo.global_position
@@ -1004,7 +976,7 @@ func _actualizar_misiones() -> void:
 			if id_articulo == "leche" or id_articulo == "huevo":
 				actual = int(Global.animal_products.get(id_articulo, 0))
 			lineas.append("%s: %d %s" % [nombre, requerido, articulo])
-	var mensaje_vacio := "Las misiones apareceran cuando los vecinos lleguen a sus casas." if tiene_terreno_vecinal else "Compra un terreno vecino para aceptar sus misiones."
+	var mensaje_vacio := "Las misiones aparecerán cuando los vecinos lleguen a sus casas." if tiene_terreno_vecinal else "Compra un terreno vecino para aceptar sus misiones."
 	var texto := "\n".join(PackedStringArray(lineas)) if not lineas.is_empty() else mensaje_vacio
 	if texto != texto_misiones_actual:
 		lista_misiones.text = texto
@@ -1287,7 +1259,7 @@ func _crear_animal(tipo: String, desde_mercado: bool) -> void:
 
 
 func _on_seed_pressed(i: int) -> void:
-	if not _hay_menu_abierto() and Global.is_unlocked(i):
+	if Global.is_unlocked(i):
 		Global.selected = i
 
 
@@ -1305,7 +1277,7 @@ func _refresh_hud() -> void:
 			if cambio_monedas > 0:
 				_mostrar_texto_flotante("+$%d" % cambio_monedas, jugador.global_position + Vector2(0, -30), Color("#ffd45e"))
 		monedas_mostradas = Global.coins
-	vaca_label.text = "Corral %d · L%d · H%d" % [Global.animales.size(), Global.inventory.get("leche", 0), Global.inventory.get("huevo", 0)]
+	vaca_label.text = "Corral %d · L %d · H %d" % [Global.animales.size(), Global.inventory.get("leche", 0), Global.inventory.get("huevo", 0)]
 	var restante: float = Global.price_timer.time_left
 	temporizador_label.text = "Cambian en %02d:%02d" % [floori(restante / 60.0), int(restante) % 60]
 	for i in Global.CROPS.size():
@@ -1352,7 +1324,7 @@ func _refresh_hud() -> void:
 		ayuda_label.visible = true
 		aviso_label.visible = true
 		catalogo_muebles.visible = false
-		ayuda_label.text = "CONTROLES\nJoystick: mover\nACCION: interactuar y entrar\nBOLSA: abrir mochila\nPulsa una semilla para elegirla\nCONFIG: ajustes\nCada nivel da $100." if _es_modo_movil() else "CONTROLES\nWASD / flechas: mover\nE: interactuar / casa\nB: abrir mochila\n1-5: elegir semilla\nTienda: E para hablar\nEsc: configuracion\nCada nivel da $100."
+		ayuda_label.text = "CONTROLES\nWASD / flechas: mover\nE: interactuar / casa\nB: abrir mochila\n1-5: elegir semilla\nTienda: E para hablar\nEsc: configuracion\nCada nivel da $100."
 	ayuda_label.visible = false
 	aviso_label.visible = false
 	for i in mini(botones_semilla.size(), Global.CROPS.size()):
@@ -1389,14 +1361,6 @@ func _refresh_hud() -> void:
 	boton_vaca.disabled = lleno or Global.coins < precio_vaca
 	boton_pollo.disabled = lleno or Global.coins < precio_pollo
 	boton_rancho_dos.disabled = segundo_rancho_comprado or Global.coins < PRECIO_SEGUNDO_RANCHO
-	if _es_modo_movil():
-		for boton_opcion in [boton_vender, boton_comprar, boton_salir_mercado, boton_vaca, boton_pollo, boton_rancho_dos]:
-			boton_opcion.text = _quitar_numero_opcion(boton_opcion.text)
-		for boton_semilla in botones_semilla:
-			for prefijo in ["1 ", "2 ", "3 ", "4 ", "5 "]:
-				if boton_semilla.text.begins_with(prefijo):
-					boton_semilla.text = boton_semilla.text.substr(prefijo.length())
-					break
 
 
 func _crear_textura_moneda() -> Texture2D:
@@ -1591,8 +1555,11 @@ func _procesar_acciones_controles() -> void:
 		_accion_pausa()
 	if Input.is_action_just_pressed("abrir_bolsa") and not dentro_casa and not mercado_abierto and not ajustes.visible:
 		_toggle_bolsa()
-	if _hay_menu_abierto():
+	if panel_mochila.visible or ajustes.visible or mercado_abierto:
 		return
+	for i in Global.CROPS.size():
+		if Input.is_action_just_pressed("semilla_" + str(i + 1)) and Global.is_unlocked(i):
+			Global.selected = i
 	if not Input.is_action_just_pressed("interactuar"):
 		return
 	if dentro_casa:
@@ -1612,19 +1579,8 @@ func _procesar_acciones_controles() -> void:
 	if ahora - ultima_interaccion_msec < 180 or tiempo_buffer_interaccion > 0.0:
 		return
 	ultima_interaccion_msec = ahora
-	# Conserva el buffer para que toque/teclado/gamepad compartan la misma interaccion.
+	# Conserva el buffer para que toque/teclado/gamepad compartan la misma interacción.
 	tiempo_buffer_interaccion = TIEMPO_BUFFER_INTERACCION
-
-
-func _hay_menu_abierto() -> bool:
-	return (
-		panel_mochila.visible
-		or ajustes.visible
-		or mercado_abierto
-		or dentro_casa
-		or (is_instance_valid(interfaz_casa) and interfaz_casa.visible)
-		or (is_instance_valid(fondo_menu_venta) and fondo_menu_venta.visible)
-	)
 
 
 func _accion_pausa() -> void:
@@ -1742,9 +1698,9 @@ func _update_prompt() -> void:
 				if not mercado_abierto:
 					texto = "E: Hablar con Nando"
 				elif comprando:
-					texto = "Elige Vaca, Pollo o Volver" if _es_modo_movil() else "1: Vaca  |  2: Pollo  |  3: Volver"
+					texto = "1: Vaca  |  2: Pollo  |  3: Volver"
 				else:
-					texto = "Elige Vender, Comprar o Salir" if _es_modo_movil() else "1: Vender  |  2: Comprar  |  3: Salir"
+					texto = "1: Vender  |  2: Comprar  |  3: Salir"
 			"casa":
 				texto = "E: Entrar y decorar casa 1"
 			"casa_dos":
@@ -1769,14 +1725,7 @@ func _update_prompt() -> void:
 				var id_producto := str(nearest.node.get_meta("producto", ""))
 				texto = "E: Recoger %s" % _nombre_producto(id_producto)
 	if dentro_casa:
-		if mueble_seleccionado == "":
-			texto = "Pulsa un mueble y luego el piso para moverlo" if _es_modo_movil() else "Catalogo: comprar o mover\nArrastra objetos para mover"
-		elif _es_modo_movil():
-			texto = "Pulsa el piso para colocar o mover\nPulsa el mueble para cancelar" if mueble_seleccionado_indice >= 0 else "Pulsa el piso para colocar\nPulsa el mueble del catalogo para cancelar"
-		else:
-			texto = "Clic en el piso: colocar o mover\nE: cancelar"
-	if _es_modo_movil() and texto.begins_with("E:"):
-		texto = "Accion: " + texto.trim_prefix("E: ")
+		texto = "Catalogo: comprar o mover\nArrastra objetos para mover" if mueble_seleccionado == "" else "Clic en el piso: colocar o mover\nE: cancelar"
 	aviso_label.text = texto
 	_actualizar_prompt_flotante(texto)
 
@@ -1823,32 +1772,13 @@ func _crear_prompt_interaccion() -> void:
 	$HUD.add_child(prompt_interaccion)
 
 
-func _es_modo_movil() -> bool:
-	return OS.has_feature("mobile")
-
-
-func _quitar_numero_opcion(texto: String) -> String:
-	if not _es_modo_movil():
-		return texto
-	for numero in ["1", "2", "3", "4", "5"]:
-		texto = texto.replace(" (" + numero + ")", "")
-		texto = texto.replace("\n(" + numero + ")", "")
-	return texto
-
-
 func _actualizar_prompt_flotante(texto: String) -> void:
 	if prompt_interaccion == null:
 		return
-	var texto_de_interaccion := texto.begins_with("E:") or texto.begins_with("Accion:")
-	if dentro_casa or panel_mochila.visible or ajustes.visible or mercado_abierto or not texto_de_interaccion:
+	if dentro_casa or panel_mochila.visible or ajustes.visible or mercado_abierto or not texto.begins_with("E:"):
 		prompt_interaccion.visible = false
 		return
-	if _es_modo_movil():
-		prompt_tecla.text = "ACCION"
-		prompt_accion.text = texto.trim_prefix("Accion: ")
-	else:
-		prompt_tecla.text = "E"
-		prompt_accion.text = texto.trim_prefix("E: ")
+	prompt_accion.text = texto.trim_prefix("E: ")
 	prompt_interaccion.reset_size()
 	prompt_interaccion.size = prompt_interaccion.get_combined_minimum_size()
 	var posicion_pantalla := get_viewport().get_canvas_transform() * _posicion_prompt_mundo()
@@ -2125,22 +2055,16 @@ func _recoger_producto(animal: Node) -> void:
 	if producto == "":
 		return
 	_crear_producto_suelo(producto, animal.global_position + Vector2(randf_range(-12.0, 12.0), 18.0))
-	_toast("%s cayo al suelo. Acercate y pulsa ACCION para recogerlo." % ("La leche" if producto == "leche" else "El huevo") if _es_modo_movil() else "%s cayo al suelo. Acercate y presiona E para recogerlo." % ("La leche" if producto == "leche" else "El huevo"))
+	_toast("%s cayo al suelo. Acercate y presiona E para recogerlo." % ("La leche" if producto == "leche" else "El huevo"))
 	_screenshake(3.0, 0.18)
 
 
 func _input(event: InputEvent) -> void:
-	if dentro_casa and event is InputEventScreenTouch:
-		var posicion_tactil: Vector2 = vista_casa.call("screen_to_room_position", event.position)
-		if event.pressed and _procesar_toque_casa(posicion_tactil):
-			get_viewport().set_input_as_handled()
-		return
 	if not dentro_casa or objeto_arrastrado < 0 or objeto_arrastrado >= muebles_colocados.size():
 		return
 	if event is InputEventMouseMotion:
 		var objeto: Dictionary = muebles_colocados[objeto_arrastrado]
-		var posicion_mouse: Vector2 = vista_casa.call("screen_to_room_position", event.position)
-		objeto.pos = _limitar_posicion_mueble(posicion_mouse, objeto.nombre)
+		objeto.pos = _limitar_posicion_mueble(event.position, objeto.nombre)
 		muebles_colocados[objeto_arrastrado] = objeto
 		_actualizar_vista_casa()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
@@ -2148,76 +2072,15 @@ func _input(event: InputEvent) -> void:
 		_autoguardar()
 
 
-func _procesar_toque_casa(posicion: Vector2) -> bool:
-	var zona_piso := Rect2(40.0, 96.0, 628.0, 468.0)
-	if mueble_seleccionado != "":
-		if not zona_piso.has_point(posicion):
-			# Tocar de nuevo el mueble seleccionado cancela la colocacion.
-			if mueble_seleccionado_indice >= 0 and mueble_seleccionado_indice < muebles_colocados.size():
-				var mueble_actual: Dictionary = muebles_colocados[mueble_seleccionado_indice]
-				var tam_actual := _tam_mueble(str(mueble_actual.nombre))
-				if Rect2(mueble_actual.pos - tam_actual * 0.5, tam_actual).has_point(posicion):
-					mueble_seleccionado = ""
-					mueble_seleccionado_indice = -1
-					_actualizar_catalogo_muebles()
-					return true
-			return false
-		var posicion_final := _limitar_posicion_mueble(posicion, mueble_seleccionado)
-		if mueble_seleccionado_indice >= 0 and mueble_seleccionado_indice < muebles_colocados.size():
-			var objeto := muebles_colocados[mueble_seleccionado_indice]
-			objeto.pos = posicion_final
-			muebles_colocados[mueble_seleccionado_indice] = objeto
-		else:
-			muebles_colocados.append({"nombre": mueble_seleccionado, "pos": posicion_final})
-		mueble_seleccionado = ""
-		mueble_seleccionado_indice = -1
-		_actualizar_vista_casa()
-		_actualizar_catalogo_muebles()
-		_autoguardar()
-		return true
-	for i in range(muebles_colocados.size() - 1, -1, -1):
-		var objeto: Dictionary = muebles_colocados[i]
-		var tam_mueble := _tam_mueble(str(objeto.nombre))
-		if Rect2(objeto.pos - tam_mueble * 0.5, tam_mueble).has_point(posicion):
-			mueble_seleccionado = str(objeto.nombre)
-			mueble_seleccionado_indice = i
-			_actualizar_catalogo_muebles()
-			_toast("Pulsa el nuevo lugar para mover %s." % mueble_seleccionado)
-			return true
-	return false
-
-
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if mercado_abierto:
-			get_viewport().set_input_as_handled()
-			if dialog_mode == "sell" and event.keycode == KEY_3:
-				_cerrar_menu_venta()
-				return
-			if dialog_mode == "market":
-				_manejar_tecla_mercado(event.keycode)
-			elif event.keycode in [KEY_1, KEY_2, KEY_3]:
-				_dialog_boton(event.keycode - KEY_1)
-			return
-		if _hay_menu_abierto():
-			if event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]:
-				get_viewport().set_input_as_handled()
-			return
-		for i in Global.CROPS.size():
-			if event.keycode == KEY_1 + i:
-				get_viewport().set_input_as_handled()
-				if Global.is_unlocked(i):
-					Global.selected = i
-				return
 	if panel_mochila.visible:
 		return
 	if dentro_casa:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				var posicion_casa: Vector2 = vista_casa.call("screen_to_room_position", event.position)
 				if mueble_seleccionado != "":
-					if Rect2(40, 96, 628, 468).has_point(posicion_casa):
-						var posicion_final := _limitar_posicion_mueble(posicion_casa, mueble_seleccionado)
+					if Rect2(40, 96, 628, 468).has_point(event.position):
+						var posicion_final := _limitar_posicion_mueble(event.position, mueble_seleccionado)
 						if mueble_seleccionado_indice >= 0 and mueble_seleccionado_indice < muebles_colocados.size():
 							var objeto := muebles_colocados[mueble_seleccionado_indice]
 							objeto.pos = posicion_final
@@ -2233,7 +2096,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				for i in range(muebles_colocados.size() - 1, -1, -1):
 					var objeto: Dictionary = muebles_colocados[i]
 					var tam_mueble := _tam_mueble(str(objeto.nombre))
-					if Rect2(objeto.pos - tam_mueble * 0.5, tam_mueble).has_point(posicion_casa):
+					if Rect2(objeto.pos - tam_mueble * 0.5, tam_mueble).has_point(event.position):
 						objeto_arrastrado = i
 						return
 			else:
@@ -2241,6 +2104,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 		return
 	if ajustes.visible:
+		return
+	if mercado_abierto and event is InputEventKey and event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		if dialog_mode == "sell" and event.keycode == KEY_3:
+			_cerrar_menu_venta()
+			return
+		if dialog_mode == "market":
+			_manejar_tecla_mercado(event.keycode)
+		elif event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_dialog_boton(event.keycode - KEY_1)
 		return
 
 
@@ -2256,7 +2129,7 @@ func _interact() -> void:
 			else:
 				Global.coins -= parcela.precio_desbloqueo
 				parcela.desbloquear()
-				_toast("¡Terreno desbloqueado! Pulsa ACCION para sembrar." if _es_modo_movil() else "¡Terreno desbloqueado! Presiona E para sembrar.")
+				_toast("¡Terreno desbloqueado! Presiona E para sembrar.")
 				_screenshake(2.5, 0.16)
 		"plot":
 			var parcela = nearest["node"]
@@ -2347,8 +2220,7 @@ func _entrar_casa(es_segunda: bool = false) -> void:
 	camara_jugador.enabled = false
 	_actualizar_vista_casa()
 	var bienvenida := "Bienvenido a tu segundo rancho." if decorando_segunda_casa else "Bienvenido a tu casa."
-	var instrucciones := "Pulsa un mueble para seleccionarlo y pulsa el piso para colocarlo." if _es_modo_movil() else "Compra muebles y haz clic para colocarlos."
-	_toast("%s %s" % [bienvenida, instrucciones], 4.0)
+	_toast("%s Compra muebles y haz clic para colocarlos." % bienvenida, 4.0)
 
 
 func _salir_casa() -> void:
@@ -2391,9 +2263,9 @@ func _comprar_mueble(indice: int) -> void:
 					mueble_seleccionado_indice = i
 					break
 			if mueble_seleccionado_indice >= 0:
-				_toast(("Pulsa el nuevo lugar para mover %s." if _es_modo_movil() else "Haz clic en el nuevo lugar para mover %s.") % mueble.nombre)
+				_toast("Haz clic en el nuevo lugar para mover %s." % mueble.nombre)
 			else:
-				_toast(("Pulsa un lugar del piso para colocar %s." if _es_modo_movil() else "Elige un lugar en el piso para colocar %s.") % mueble.nombre)
+				_toast("Elige un lugar en el piso para colocar %s." % mueble.nombre)
 		_actualizar_catalogo_muebles()
 		return
 	if mueble_seleccionado == mueble.nombre:
@@ -2408,7 +2280,7 @@ func _comprar_mueble(indice: int) -> void:
 	muebles_comprados.append(mueble.nombre)
 	mueble_seleccionado = mueble.nombre
 	mueble_seleccionado_indice = -1
-	_toast(("Compraste %s. Pulsa el piso para colocarlo." if _es_modo_movil() else "Compraste %s. Haz clic en el piso para colocarlo.") % mueble.nombre)
+	_toast("Compraste %s. Haz clic en el piso para colocarlo." % mueble.nombre)
 	_autoguardar()
 	_actualizar_catalogo_muebles()
 	_actualizar_vista_casa()
@@ -2497,41 +2369,12 @@ func _crear_interfaz_casa() -> void:
 	monedas_casa_label.add_theme_font_size_override("font_size", 18)
 	interfaz_casa.add_child(monedas_casa_label)
 	var salir := Button.new()
-	salir.name = "BotonSalirCasa"
-	salir.text = "SALIR" if _es_modo_movil() else "SALIR [ESC]"
+	salir.text = "SALIR [ESC]"
 	salir.position = Vector2(1040, 12)
 	salir.size = Vector2(210, 50)
 	salir.focus_mode = Control.FOCUS_NONE
 	salir.pressed.connect(_salir_casa)
 	interfaz_casa.add_child(salir)
-	boton_salir_casa = salir
-
-
-func _actualizar_diseno_casa_movil() -> void:
-	if not is_instance_valid(catalogo_muebles) or not is_instance_valid(interfaz_casa):
-		return
-	if not _es_modo_movil():
-		return
-	var area := get_viewport_rect().size
-	var ancho_panel := minf(520.0, maxf(460.0, area.x * 0.42))
-	var zona_segura := _insets_zona_segura_hud(area)
-	var margen_derecho := maxf(24.0, zona_segura.z + 16.0)
-	var margen_superior := maxf(80.0, zona_segura.y + 72.0)
-	catalogo_muebles.position = Vector2(area.x - ancho_panel - margen_derecho, margen_superior)
-	catalogo_muebles.size = Vector2(ancho_panel, maxf(420.0, area.y - margen_superior - 20.0))
-	if scroll_catalogo_muebles != null:
-		scroll_catalogo_muebles.custom_minimum_size = Vector2(ancho_panel - 10.0, maxf(300.0, catalogo_muebles.size.y - 145.0))
-	boton_salir_casa.position = Vector2(area.x - boton_salir_casa.size.x - margen_derecho, 10.0)
-	boton_salir_casa.text = "SALIR"
-	monedas_casa_label.position = Vector2(250.0, 18.0)
-	if vista_casa.has_method("set_habitacion_rect"):
-		var rect_habitacion := Rect2(
-			Vector2(28.0, 84.0),
-			Vector2(maxf(652.0, catalogo_muebles.position.x - 52.0), maxf(492.0, area.y - 104.0))
-		)
-		vista_casa.call("set_habitacion_rect", rect_habitacion)
-	if vista_casa.has_method("set_catalogo_muebles_rect"):
-		vista_casa.call("set_catalogo_muebles_rect", Rect2(catalogo_muebles.position - Vector2(10.0, 10.0), catalogo_muebles.size + Vector2(20.0, 20.0)))
 
 
 func _crear_catalogo_muebles() -> void:
@@ -2564,17 +2407,10 @@ func _crear_catalogo_muebles() -> void:
 	selector_color_piso.item_selected.connect(_on_color_piso_seleccionado)
 	fila_piso.add_child(selector_color_piso)
 	var scroll := ScrollContainer.new()
-	scroll.name = "ScrollCatalogoMuebles"
 	scroll.custom_minimum_size = Vector2(510, 330)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	catalogo_muebles.add_child(scroll)
-	scroll_catalogo_muebles = scroll
-	if _es_modo_movil():
-		var barra_desplazamiento := scroll.get_v_scroll_bar()
-		barra_desplazamiento.custom_minimum_size.x = 18.0
-		barra_desplazamiento.add_theme_constant_override("scrollbar_size", 18)
-		barra_desplazamiento.add_theme_constant_override("grabber_min_size", 32)
 	lista_catalogo_muebles = VBoxContainer.new()
 	lista_catalogo_muebles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lista_catalogo_muebles.add_theme_constant_override("separation", 5)
@@ -2586,7 +2422,7 @@ func _crear_catalogo_muebles() -> void:
 		fila_catalogo.add_theme_constant_override("separation", 5)
 		lista_catalogo_muebles.add_child(fila_catalogo)
 		var boton := Button.new()
-		boton.custom_minimum_size = Vector2(420, 56 if _es_modo_movil() else 48)
+		boton.custom_minimum_size = Vector2(420, 48)
 		boton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		boton.focus_mode = Control.FOCUS_NONE
 		boton.pressed.connect(_comprar_mueble.bind(i))
@@ -2613,7 +2449,7 @@ func _crear_catalogo_muebles() -> void:
 		etiquetas_catalogo.append(nombre)
 		var guardar := Button.new()
 		guardar.text = "GUARDAR"
-		guardar.custom_minimum_size = Vector2(82, 56 if _es_modo_movil() else 48)
+		guardar.custom_minimum_size = Vector2(82, 48)
 		guardar.focus_mode = Control.FOCUS_NONE
 		guardar.pressed.connect(_guardar_mueble.bind(i))
 		fila_catalogo.add_child(guardar)
@@ -2630,7 +2466,7 @@ func _actualizar_catalogo_muebles() -> void:
 		if comprado:
 			etiqueta = "%s  ·  MOVER" % mueble.nombre.to_upper() if colocado else "%s  ·  COLOCAR" % mueble.nombre.to_upper()
 		if mueble_seleccionado == mueble.nombre:
-			etiqueta = "%s  ·  %s" % [mueble.nombre.to_upper(), "PULSA EL PISO" if _es_modo_movil() else "HAZ CLIC EN EL LUGAR"]
+			etiqueta = "%s  ·  HAZ CLIC EN EL LUGAR" % mueble.nombre.to_upper()
 		botones_catalogo[i].disabled = not comprado and Global.coins < mueble.precio
 		botones_guardar_catalogo[i].visible = comprado and colocado
 		nombre.text = etiqueta
@@ -2749,71 +2585,17 @@ func _on_ajustes_tactiles_toggled(_activado: bool) -> void:
 
 
 func _actualizar_ajustes_tactiles() -> void:
-	ajustes_tamano_label.text = "Tamano de controles: %d px" % int(ajustes_tamano_slider.value)
+	ajustes_tamano_label.text = "Tamaño de controles: %d px" % int(ajustes_tamano_slider.value)
 	ajustes_opacidad_label.text = "Opacidad: %d%%" % int(ajustes_opacidad_slider.value)
 	ajustes_zona_label.text = "Zona muerta: %d%%" % int(ajustes_zona_slider.value)
 	Global.set_touch_controls(
 		ajustes_zona_slider.value / 100.0,
 		ajustes_opacidad_slider.value / 100.0,
 		ajustes_tamano_slider.value / 100.0,
-		ajustes_vibracion_check.button_pressed,
-		ajustes_debug_check.button_pressed
+		ajustes_vibracion_check.button_pressed
 	)
 	if is_instance_valid(controles_tactiles):
 		controles_tactiles.call("actualizar_ajustes")
-
-
-func _actualizar_diseno_ajustes_movil() -> void:
-	if not is_instance_valid(ajustes):
-		return
-	if not _es_modo_movil():
-		return
-	var area := get_viewport_rect().size
-	var insets := _insets_zona_segura_hud(area)
-	ajustes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var oscurecer := ajustes.get_node("Oscurecer") as ColorRect
-	oscurecer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := ajustes.get_node("PanelAjustes") as Control
-	var ancho_disponible := area.x - insets.x - insets.z - 32.0
-	var ancho_panel := minf(580.0, maxf(500.0, ancho_disponible))
-	var x_panel := insets.x + (area.x - insets.x - insets.z - ancho_panel) * 0.5
-	var y_panel := maxf(8.0, insets.y + 8.0)
-	var alto_panel := maxf(620.0, area.y - y_panel - maxf(8.0, insets.w + 8.0))
-	var nuevo_desplazamiento := Vector2(x_panel - 344.0, y_panel)
-	var delta := nuevo_desplazamiento - ajustes_delta_movil_aplicado
-	for hijo in ajustes.get_children():
-		if hijo is Control and hijo != panel and hijo != oscurecer:
-			hijo.position += delta
-	ajustes_delta_movil_aplicado = nuevo_desplazamiento
-	panel.position = Vector2(x_panel, y_panel)
-	panel.size = Vector2(ancho_panel, alto_panel)
-	var titulo := ajustes.get_node("TituloAjustes") as Control
-	titulo.position.x = x_panel + 24.0
-	titulo.size.x = ancho_panel - 48.0
-	for par in [[ajustes_slider, 105.0], [ajustes_tamano_slider, 196.0], [ajustes_opacidad_slider, 264.0], [ajustes_zona_slider, 332.0]]:
-		var deslizador: HSlider = par[0]
-		deslizador.position.y = float(par[1]) + y_panel - 6.0
-		deslizador.size.y = 42.0
-		deslizador.custom_minimum_size.y = 42.0
-	for par in [[ajustes_vibracion_check, 370.0], [ajustes_debug_check, 414.0]]:
-		var opcion: CheckButton = par[0]
-		opcion.position.y = float(par[1]) + y_panel - 6.0
-		opcion.size.y = 48.0
-		opcion.custom_minimum_size.y = 48.0
-	boton_cerrar_ajustes.position = Vector2(490.0 + nuevo_desplazamiento.x, 544.0 + y_panel)
-	boton_cerrar_ajustes.size = Vector2(300.0, 58.0)
-	boton_cerrar_ajustes.custom_minimum_size = boton_cerrar_ajustes.size
-	boton_menu_principal.position = Vector2(490.0 + nuevo_desplazamiento.x, 604.0 + y_panel)
-	boton_menu_principal.size = Vector2(300.0, 58.0)
-	boton_menu_principal.custom_minimum_size = boton_menu_principal.size
-	var titulo_id := ajustes.get_node_or_null("IdPartidaLabel") as Label
-	if titulo_id != null:
-		titulo_id.add_theme_font_size_override("font_size", 15)
-	var copiar_id := ajustes.get_node_or_null("BotonCopiarIdPartida") as Button
-	if copiar_id != null:
-		copiar_id.position = Vector2(494.0 + nuevo_desplazamiento.x, 492.0 + y_panel)
-		copiar_id.size = Vector2(280.0, 46.0)
-		copiar_id.custom_minimum_size = copiar_id.size
 
 
 func _actualizar_ajustes_label(valor: float) -> void:

@@ -1,7 +1,7 @@
 extends Control
 
-@export var tamano_joystick := 208.0
-@export var tamano_boton := 112.0
+@export var tamano_joystick := 192.0
+@export var tamano_boton := 100.0
 @export var separacion_botones := 16.0
 @export var elevacion_joystick := 56.0
 
@@ -43,8 +43,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			if _iniciar_toque(event.index, event.position):
-				get_viewport().set_input_as_handled()
+			_iniciar_toque(event.index, event.position)
 		else:
 			_terminar_toque(event.index)
 	elif event is InputEventScreenDrag and event.index == _toque_joystick:
@@ -52,20 +51,20 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _iniciar_toque(id: int, posicion: Vector2) -> bool:
+func _iniciar_toque(id: int, posicion: Vector2) -> void:
 	if base_joystick.visible and base_joystick.get_global_rect().has_point(posicion) and _toque_joystick == -1:
 		_toque_joystick = id
 		_actualizar_joystick(posicion)
-		return true
+		get_viewport().set_input_as_handled()
+		return
 	for panel in [boton_interactuar, boton_bolsa, boton_pausa]:
 		if panel.visible and panel.get_global_rect().has_point(posicion):
 			var accion := _accion_de_boton(panel)
 			if _accion_permitida(accion):
 				_acciones_por_toque[id] = accion
 				Input.action_press(accion)
-				_actualizar_feedback_boton(panel, true)
-			return true
-	return false
+				get_viewport().set_input_as_handled()
+			return
 
 
 func _terminar_toque(id: int) -> void:
@@ -85,7 +84,6 @@ func _terminar_toque(id: int) -> void:
 				break
 		if not sigue_presionada:
 			Input.action_release(accion)
-			_actualizar_feedback_boton(_panel_de_accion(accion), false)
 		get_viewport().set_input_as_handled()
 
 
@@ -98,14 +96,7 @@ func _actualizar_joystick(posicion: Vector2) -> void:
 	if magnitud <= zona_muerta:
 		valor = Vector2.ZERO
 	else:
-		var salida_analogica := (magnitud - zona_muerta) / (1.0 - zona_muerta)
-		# Input.get_vector aplica tambien el deadzone del Input Map; compensarlo evita una zona muerta doble.
-		var deadzone_input := 0.0
-		for accion in ACCIONES_MOVIMIENTO:
-			deadzone_input += InputMap.action_get_deadzone(accion)
-		deadzone_input /= ACCIONES_MOVIMIENTO.size()
-		var fuerza_entrada := deadzone_input + salida_analogica * (1.0 - deadzone_input)
-		valor = valor.normalized() * fuerza_entrada
+		valor = valor.normalized() * ((magnitud - zona_muerta) / (1.0 - zona_muerta))
 	_valor_joystick = valor
 	perilla_joystick.position = (base_joystick.size - perilla_joystick.size) * 0.5 + valor * radio
 	_actualizar_direcciones(valor)
@@ -137,16 +128,13 @@ func _actualizar_ajustes() -> void:
 	perilla_joystick.size = Vector2.ONE * 76.0 * escala
 	for panel in [boton_interactuar, boton_bolsa, boton_pausa]:
 		panel.size = Vector2.ONE * tamano_boton * escala
-		panel.modulate.a = _opacidad_visual_botones()
+		panel.modulate.a = Global.touch_opacity
 	base_joystick.modulate.a = Global.touch_opacity * 0.78
 	perilla_joystick.modulate.a = Global.touch_opacity
 	_tamano_aplicado = Global.touch_size
 	_opacidad_aplicada = Global.touch_opacity
 	_actualizar_distribucion()
 	_centrar_perilla()
-	for panel in [boton_interactuar, boton_bolsa, boton_pausa]:
-		if not _boton_tiene_toque(_accion_de_boton(panel)):
-			_actualizar_feedback_boton(panel, false)
 
 
 func actualizar_ajustes() -> void:
@@ -169,6 +157,7 @@ func _actualizar_distribucion() -> void:
 		base_joystick.position = Vector2(insets.x + margen, area.y - insets.w - espacio_abajo - joystick_diametro - elevacion_joystick)
 		_centrar_perilla()
 		boton_interactuar.position = Vector2(area.x - insets.z - diametro - margen, area.y - insets.w - espacio_abajo - diametro)
+		boton_pausa.position = boton_interactuar.position + Vector2(diametro + separacion_botones, 0.0)
 	elif modo == "bolsa":
 		boton_bolsa.position = Vector2(area.x - insets.z - diametro * 2.0 - margen, area.y - insets.w - margen - diametro)
 		boton_pausa.position = Vector2(area.x - insets.z - diametro - margen, area.y - insets.w - margen - diametro)
@@ -177,8 +166,6 @@ func _actualizar_distribucion() -> void:
 
 
 func _margenes_zona_segura(area: Vector2) -> Vector4:
-	if not OS.has_feature("mobile"):
-		return Vector4.ZERO
 	var pantalla := DisplayServer.screen_get_size()
 	if pantalla.x <= 0 or pantalla.y <= 0:
 		return Vector4.ZERO
@@ -210,15 +197,13 @@ func _actualizar_modo() -> void:
 	var modo := _modo_juego()
 	if modo == _modo_aplicado:
 		return
-	if _modo_aplicado == "gameplay" and modo != "gameplay":
-		_liberar_entradas()
 	_modo_aplicado = modo
 	base_joystick.visible = modo == "gameplay"
 	boton_interactuar.visible = modo == "gameplay"
-	# Bolsa y configuracion se abren desde los botones del HUD. En la capa
-	# tactil dejamos solo USAR para evitar controles redundantes en pantalla.
 	boton_bolsa.visible = false
-	boton_pausa.visible = false
+	# La configuración se abre desde el botón rectangular del HUD. Este botón
+	# circular se reserva para cerrar paneles o salir de casa.
+	boton_pausa.visible = modo != "gameplay"
 	if modo == "casa":
 		etiqueta_pausa.text = "SALIR"
 	elif modo in ["ajustes", "mercado", "bolsa"]:
@@ -229,8 +214,11 @@ func _actualizar_modo() -> void:
 
 
 func _actualizar_visibilidad() -> void:
-	# Algunos equipos Windows tienen pantalla tactil; eso no debe activar el HUD movil en PC.
-	var deberia_mostrar := OS.has_feature("mobile") or Global.debug_touch_controls
+	var deberia_mostrar := OS.has_feature("mobile")
+	if not deberia_mostrar and DisplayServer.get_name() == "web":
+		# En Web, la exportación no siempre anuncia la característica "mobile".
+		# Consulta la capacidad táctil real del navegador (p. ej. un teléfono).
+		deberia_mostrar = bool(JavaScriptBridge.eval("navigator.maxTouchPoints > 0"))
 	if visible == deberia_mostrar:
 		return
 	visible = deberia_mostrar
@@ -248,32 +236,6 @@ func _accion_de_boton(panel: Panel) -> String:
 	return "pausa"
 
 
-func _panel_de_accion(accion: String) -> Panel:
-	match accion:
-		"interactuar":
-			return boton_interactuar
-		"abrir_bolsa":
-			return boton_bolsa
-		_:
-			return boton_pausa
-
-
-func _boton_tiene_toque(accion: String) -> bool:
-	return accion in _acciones_por_toque.values()
-
-
-func _actualizar_feedback_boton(panel: Panel, presionado: bool) -> void:
-	if not is_instance_valid(panel):
-		return
-	var opacidad := _opacidad_visual_botones()
-	var tinte := Color(1.08, 1.04, 0.92, opacidad) if presionado else Color(1.0, 1.0, 1.0, opacidad)
-	panel.modulate = tinte
-
-
-func _opacidad_visual_botones() -> float:
-	return Global.touch_opacity * 0.78
-
-
 func _accion_permitida(accion: String) -> bool:
 	var modo := _modo_juego()
 	if accion == "interactuar":
@@ -289,5 +251,4 @@ func _liberar_entradas() -> void:
 	_actualizar_direcciones(Vector2.ZERO)
 	for accion in _acciones_por_toque.values():
 		Input.action_release(str(accion))
-		_actualizar_feedback_boton(_panel_de_accion(str(accion)), false)
 	_acciones_por_toque.clear()

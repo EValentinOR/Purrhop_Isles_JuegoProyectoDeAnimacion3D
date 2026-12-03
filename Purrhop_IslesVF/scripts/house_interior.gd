@@ -3,8 +3,6 @@ extends Node2D
 
 var muebles: Array[Dictionary] = []
 var estilo_piso := 0
-var rect_catalogo := Rect2(700, 84, 550, 492)
-var rect_habitacion := Rect2(28, 84, 652, 492)
 const ESTILOS_PISO := [
 	{"suelo": Color("#a86f47"), "junta": Color("#75472f")},
 	{"suelo": Color("#c49a68"), "junta": Color("#8e6948")},
@@ -23,28 +21,12 @@ func set_floor_style(indice: int) -> void:
 	queue_redraw()
 
 
-func set_catalogo_muebles_rect(rect: Rect2) -> void:
-	rect_catalogo = rect
-	queue_redraw()
-
-
-func set_habitacion_rect(rect: Rect2) -> void:
-	rect_habitacion = rect
-	queue_redraw()
-
-
-func screen_to_room_position(posicion: Vector2) -> Vector2:
-	var escala := rect_habitacion.size / Vector2(652.0, 492.0)
-	return (posicion - rect_habitacion.position) / escala + Vector2(28.0, 84.0)
-
-
 func _draw() -> void:
-	var area := get_viewport_rect().size
-	draw_rect(Rect2(0, 0, maxf(1280.0, area.x), maxf(720.0, area.y)), Color("#d9b27e"))
-	var escala := rect_habitacion.size / Vector2(652.0, 492.0)
-	draw_set_transform(rect_habitacion.position - Vector2(28.0, 84.0) * escala, 0.0, escala)
+	draw_rect(Rect2(0, 0, 1280, 720), Color("#d9b27e"))
 	draw_rect(Rect2(28, 84, 652, 492), Color("#5e392a"))
 	draw_rect(Rect2(38, 94, 632, 472), Color("#efcea0"))
+	draw_rect(Rect2(700, 84, 550, 492), Color("#5e392a"))
+	draw_rect(Rect2(710, 94, 530, 472), Color("#f1d9b0"))
 	draw_rect(Rect2(40, 96, 628, 270), Color("#eaca9a"))
 	var paleta: Dictionary = ESTILOS_PISO[estilo_piso]
 	draw_rect(Rect2(40, 368, 628, 196), paleta.suelo)
@@ -73,6 +55,3 @@ func _draw() -> void:
 				draw_texture_rect_region(mueble.texture, Rect2(posicion - Vector2(21, 21), Vector2(42, 42)), mueble.region)
 			continue
 		draw_texture_rect_region(mueble.texture, caja, mueble.region)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	draw_rect(rect_catalogo, Color("#5e392a"))
-	draw_rect(rect_catalogo.grow(-10.0), Color("#f1d9b0"))

@@ -1,4 +1,4 @@
-# Purrhop Isles (Godot 4)
+# Granja (Godot 4)
 
 Abre `project.godot` con Godot 4.x y presiona F5.
 
@@ -30,7 +30,7 @@ Para preparar la sincronización, sigue `supabase/README.md`: ejecuta las migrac
 
 ## Controles táctiles
 
-El juego conserva teclado y gamepad y agrega un joystick virtual, bolsa, interacción y pausa táctiles. El joystick envía las acciones `move_left`, `move_right`, `move_up` y `move_down`; las demás acciones son `abrir_bolsa`, `interactuar` y `pausa`. Mantén presionado el joystick y toca un botón de acción a la vez (multitouch). Los controles aparecen en dispositivos táctiles; en PC se pueden probar activando **Probar controles táctiles en PC** desde Configuración. La opción **Emulate Touch From Mouse** también está habilitada en el proyecto.
+El juego conserva teclado y gamepad y agrega un joystick virtual, bolsa, interacción y pausa táctiles. El joystick envía las acciones `move_left`, `move_right`, `move_up` y `move_down`; las demás acciones son `abrir_bolsa`, `interactuar` y `pausa`. Mantén presionado el joystick y toca un botón de acción a la vez (multitouch). Los controles táctiles aparecen solo en plataformas móviles; no se muestran en laptops o PC. La opción **Emulate Touch From Mouse** también está habilitada en el proyecto.
 
 Valores de referencia implementados:
 
@@ -43,7 +43,7 @@ Valores de referencia implementados:
 | Vibración | 55 ms al cosechar o recoger leche/huevo; se puede desactivar |
 | Pantalla | Horizontal, `canvas_items` y aspecto `expand` |
 
-El joystick y los botones consideran el área segura que reporta el sistema. Las opciones de tamaño, opacidad, zona muerta, vibración y modo de prueba se guardan en `user://settings.cfg`.
+El joystick y los botones consideran el área segura que reporta el sistema. Las opciones de tamaño, opacidad, zona muerta y vibración se guardan en `user://settings.cfg`.
 
 Este juego es de granja y no tiene salto, dash/ataque ni daño; por eso esos botones y el coyote time de plataformas no aplican. La interacción táctil reutiliza el buffer de interacción existente (0.22 s). La vibración de daño queda pendiente hasta que exista un evento de daño en el juego.
 

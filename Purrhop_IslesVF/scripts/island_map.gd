@@ -8,8 +8,6 @@ const ARENA := Color("#e9d08c")
 const RUTA_MADERA := Color("#70513a")
 const TILE_GRASS := Vector2i.ZERO
 const TILE_WATER := Vector2i.ZERO
-const MARGEN_AGUA_HORIZONTAL := 40
-const MARGEN_AGUA_VERTICAL := 24
 
 @export_group("Mapa en casillas editables")
 @export var franjas_tierra: Array[Rect2i] = [
@@ -65,25 +63,9 @@ func _generar_celdas() -> void:
 func _crear_capas_de_tiles() -> void:
 	capa_agua = _crear_capa("AguaTiles", textura_agua, -2)
 	capa_tierra = _crear_capa("TierraTiles", textura_tierra, -1)
-	# Extiende el agua a partir del mapa para que la cámara no muestre el fondo
-	# negro al llegar a los bordes, incluso en pantallas anchas de móvil.
-	var limite_min := Vector2i.ZERO
-	var limite_max := Vector2i.ZERO
-	var primer_celda := true
-	for celda: Vector2i in celdas_tierra:
-		if primer_celda:
-			limite_min = celda
-			limite_max = celda
-			primer_celda = false
-		else:
-			limite_min.x = mini(limite_min.x, celda.x)
-			limite_min.y = mini(limite_min.y, celda.y)
-			limite_max.x = maxi(limite_max.x, celda.x)
-			limite_max.y = maxi(limite_max.y, celda.y)
-	var inicio_agua := limite_min - Vector2i(MARGEN_AGUA_HORIZONTAL, MARGEN_AGUA_VERTICAL)
-	var fin_agua := limite_max + Vector2i(MARGEN_AGUA_HORIZONTAL + 1, MARGEN_AGUA_VERTICAL + 1)
-	for y in range(inicio_agua.y, fin_agua.y):
-		for x in range(inicio_agua.x, fin_agua.x):
+	# Extension de agua alrededor de la isla; la tierra cubre casilla por casilla.
+	for y in range(-8, 54):
+		for x in range(-12, 114):
 			capa_agua.set_cell(Vector2i(x, y), 0, TILE_WATER)
 	for celda: Vector2i in celdas_tierra:
 		# Deja visible el tile de agua en las casillas donde estaban los puentes.

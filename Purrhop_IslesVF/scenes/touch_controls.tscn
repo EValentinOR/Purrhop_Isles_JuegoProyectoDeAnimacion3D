@@ -3,19 +3,16 @@
 [ext_resource type="Script" uid="uid://wipd5nf6857r" path="res://scripts/touch_controls.gd" id="1"]
 
 [sub_resource type="StyleBoxFlat" id="JoystickBase"]
-bg_color = Color(0.1, 0.15, 0.12, 0.74)
-border_width_left = 4
-border_width_top = 4
-border_width_right = 4
-border_width_bottom = 4
-border_color = Color(0.95, 0.87, 0.68, 0.95)
+bg_color = Color(0.08, 0.12, 0.13, 0.58)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.83, 0.78, 0.61, 0.78)
 corner_radius_top_left = 100
 corner_radius_top_right = 100
 corner_radius_bottom_right = 100
 corner_radius_bottom_left = 100
-shadow_color = Color(0, 0, 0, 0.36)
-shadow_size = 7
-shadow_offset = Vector2(0, 4)
 
 [sub_resource type="StyleBoxFlat" id="JoystickKnob"]
 bg_color = Color(0.84, 0.73, 0.52, 0.88)
@@ -28,24 +25,6 @@ corner_radius_top_left = 60
 corner_radius_top_right = 60
 corner_radius_bottom_right = 60
 corner_radius_bottom_left = 60
-shadow_color = Color(0, 0, 0, 0.42)
-shadow_size = 5
-shadow_offset = Vector2(0, 3)
-
-[sub_resource type="StyleBoxFlat" id="TouchButton"]
-bg_color = Color(0.22, 0.3, 0.21, 0.74)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.96, 0.87, 0.68, 0.98)
-corner_radius_top_left = 64
-corner_radius_top_right = 64
-corner_radius_bottom_right = 64
-corner_radius_bottom_left = 64
-shadow_color = Color(0, 0, 0, 0.48)
-shadow_size = 7
-shadow_offset = Vector2(0, 4)
 
 [node name="ControlesTactiles" type="Control" unique_id=2052894789]
 z_index = 8
@@ -83,7 +62,7 @@ layout_mode = 0
 offset_right = 100.0
 offset_bottom = 100.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("TouchButton")
+theme_override_styles/panel = SubResource("JoystickKnob")
 
 [node name="EtiquetaBolsa" type="Label" parent="BotonTactilBolsa" unique_id=953864219]
 layout_mode = 1
@@ -92,8 +71,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.94, 0.79, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.12, 0.1, 0.08, 1)
+theme_override_font_sizes/font_size = 17
 text = "BOLSA"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -105,7 +84,7 @@ layout_mode = 0
 offset_right = 100.0
 offset_bottom = 100.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("TouchButton")
+theme_override_styles/panel = SubResource("JoystickKnob")
 
 [node name="EtiquetaInteractuar" type="Label" parent="BotonTactilInteractuar" unique_id=2120317206]
 layout_mode = 1
@@ -114,9 +93,9 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.94, 0.79, 1)
-theme_override_font_sizes/font_size = 18
-text = "ACCION"
+theme_override_colors/font_color = Color(0.12, 0.1, 0.08, 1)
+theme_override_font_sizes/font_size = 16
+text = "USAR"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -127,7 +106,7 @@ layout_mode = 0
 offset_right = 100.0
 offset_bottom = 100.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("TouchButton")
+theme_override_styles/panel = SubResource("JoystickKnob")
 
 [node name="EtiquetaPausa" type="Label" parent="BotonTactilPausa" unique_id=457550582]
 layout_mode = 1
@@ -136,8 +115,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.94, 0.79, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.12, 0.1, 0.08, 1)
+theme_override_font_sizes/font_size = 17
 text = "CONF."
 horizontal_alignment = 1
 vertical_alignment = 1

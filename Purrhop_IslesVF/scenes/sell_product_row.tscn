@@ -33,5 +33,5 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Aumentar cantidad; desde el maximo vuelve a cero"
+tooltip_text = "Aumentar cantidad; desde el máximo vuelve a cero"
 text = "▲"
